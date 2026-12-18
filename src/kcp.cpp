@@ -38,6 +38,8 @@ using namespace std;
 
 NG_LOGGER("qtng.kcp_stream");
 
+// #define DEBUG_PROTOCOL 1
+
 QTNG_NAMESPACE_BEGIN
 
 const char PACKET_TYPE_UNCOMPRESSED_DATA = 0x01;
@@ -83,8 +85,6 @@ static bool isIkcpCommand(uint8_t cmd)
     return cmd == PACKET_TYPE_KCP_PUSH || cmd == PACKET_TYPE_KCP_ACK || cmd == PACKET_TYPE_KCP_WASK
             || cmd == PACKET_TYPE_KCP_WINS;
 }
-
-//#define DEBUG_PROTOCOL 1
 
 class SlaveKcpStreamPrivate;
 static constexpr uint32_t kDefaultMtu = 1400;
@@ -1930,11 +1930,14 @@ SlaveKcpStreamPrivate::SlaveKcpStreamPrivate(MasterKcpStreamPrivate *parent, con
         // Snapshot, same as MTU: later setTunerEnabled() on the master
         // does not reach slaves already accepted.
         tunerEnabled = parent->tunerEnabled;
-        if (!tunerEnabled && kcp) {
-            ikcp_nodelay(kcp, -1, -1, 0, -1);
-            tuner.lastFastResend = 0;
-            kcp->reo_gate = 1;
-            applyExternalReceiveWindow();
+        if (kcp) {
+            kcp->fastresend = parent->kcp->fastresend;
+            kcp->fastlimit = parent->kcp->fastlimit;
+            kcp->reo_gate = parent->kcp->reo_gate;
+
+            if (!tunerEnabled) {
+                applyExternalReceiveWindow();
+            }
         }
     }
 }
